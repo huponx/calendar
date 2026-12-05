@@ -251,3 +251,15 @@ func nullable(s string) any {
 	}
 	return s
 }
+
+// ForgetUser clears the author of at most batch days written by a deleted account and returns how many it changed.
+// calendar_days.created_by is the only column of the service that names a user: the day itself is shared data (a holiday
+// of a country), so the row stays and only loses its author (NULL).
+func (s *Store) ForgetUser(ctx context.Context, userID string, batch int) (int64, error) {
+	tag, err := s.pool.Exec(ctx, `UPDATE calendar_days SET created_by = NULL WHERE ctid = ANY (ARRAY(
+		SELECT ctid FROM calendar_days WHERE created_by = $1::uuid LIMIT $2))`, userID, batch)
+	if err != nil {
+		return 0, err
+	}
+	return tag.RowsAffected(), nil
+}

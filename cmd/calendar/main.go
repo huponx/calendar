@@ -10,17 +10,20 @@ import (
 	"time"
 
 	"github.com/huponx/calendar/internal/appconfig"
+	"github.com/huponx/calendar/internal/purge"
 	"github.com/huponx/calendar/internal/service"
 	"github.com/huponx/calendar/internal/store"
 	"github.com/huponx/gocommon/config"
 	"github.com/huponx/gocommon/grpcclient"
 	"github.com/huponx/gocommon/grpcserver"
+	"github.com/huponx/gocommon/identityclient"
 	"github.com/huponx/gocommon/jwtx"
 	"github.com/huponx/gocommon/logging"
 	gometrics "github.com/huponx/gocommon/metrics"
 	"github.com/huponx/gocommon/permsync"
 	"github.com/huponx/gocommon/tlsconfig"
 	"github.com/huponx/gocommon/tokenexchange"
+	"github.com/huponx/gocommon/worker"
 	calendarv1 "github.com/huponx/protogen/go/calendar/v1"
 	identityv1 "github.com/huponx/protogen/go/identity/v1"
 	"go.uber.org/zap"
@@ -102,6 +105,10 @@ func main() {
 		}
 		defer regConn.Close()
 		registrar = identityv1.NewIdentityServiceClient(regConn)
+		// the accounts identity deleted: calendar forgets them as the service itself (role identity_user_purger)
+		purger := identityclient.NewPurgeClient(regConn)
+		go worker.Every(ctx, 10*time.Minute, func(ctx context.Context) error { return purge.Run(ctx, purger, st) },
+			worker.RunImmediately(), worker.EveryLogger(log))
 	}
 
 	lis, err := net.Listen("tcp", cfg.Addr())
