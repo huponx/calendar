@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"github.com/google/uuid"
 	"os"
 	"testing"
 
@@ -36,13 +37,12 @@ func newEnv(t *testing.T) *env {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	clean := func() { _, _ = pool.Exec(context.Background(), `DELETE FROM calendar_countries WHERE country = $1`, testCountry) }
+	clean := func() {
+		_, _ = pool.Exec(context.Background(), `DELETE FROM calendar_countries WHERE country = $1`, testCountry)
+	}
 	clean()
 	t.Cleanup(clean)
-	var uid string
-	if err := pool.QueryRow(context.Background(), `SELECT id::text FROM identity_users LIMIT 1`).Scan(&uid); err != nil {
-		t.Skip("no identity user to be the author of a day")
-	}
+	uid := uuid.NewString() // the author is an id from identity: calendar_days.created_by has no foreign key
 	ctx := authn.WithPrincipal(context.Background(), &authn.Principal{Subject: uid})
 	return &env{t: t, pool: pool, svc: New(store.NewFromPool(pool)), ctx: ctx}
 }
