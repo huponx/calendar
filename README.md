@@ -28,6 +28,10 @@ Local: `make up` starts it on gRPC 9095 (`WITH_CALENDAR=0` skips it); configurat
    `GET /api/calendar/countries`, so a country shows up there as soon as it has a calendar (the fixed list of the app is
    only the fallback when the call fails).
 
+## Data it owns, and what it never reads
+
+The service owns `calendar_countries` and `calendar_days`. `calendar_days.created_by` is a plain uuid (no foreign key to the users of identity). When identity reports an account as deleted (`ListDeletedUsers`, every 10 minutes, as the service itself with the role `identity_user_purger`), the days that user wrote keep their row (a holiday is shared data) and lose the author (`created_by = NULL`); the service then marks the user purged (`MarkUserPurged`). It runs when `CALENDAR_IDENTITY_ADDR` is set; `calendar` must be in identity's `IDENTITY_PURGE_SERVICES`.
+
 ## Setup (one time)
 
 Commands use the [GitHub CLI](https://cli.github.com) (`gh auth login` first, with admin rights on the repositories). Package visibility and access are set in the GitHub UI (package settings). The repository, token, workflow permissions and rulesets are the same as for every service: the full commands and the JSON are in [dictionary](../dictionary/README.md#setup-one-time) (steps 1 to 7), with `calendar` instead of `dictionary`.
